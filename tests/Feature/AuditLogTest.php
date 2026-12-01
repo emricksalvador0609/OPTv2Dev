@@ -149,6 +149,20 @@ class AuditLogTest extends TestCase
         $this->assertSame([], $body['data']);
     }
 
+    public function test_paging_reads_the_audit_connection_not_the_default_one()
+    {
+        $this->log('A.ONE', '1500001', '2026-10-21 09:00:00');
+
+        // Live defaults to a different database; the audit rows live on the model's connection.
+        config(['database.connections.salesdata' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
+        config(['database.default' => 'salesdata']);
+
+        $body = $this->admin()->getJson('/datatable_audit_log?start=0&length=10')->assertOk()->json();
+
+        $this->assertSame(1, $body['recordsTotal']);
+        $this->assertSame('A.ONE', $body['data'][0]['reference']);
+    }
+
     public function test_paging_does_not_use_offset_fetch()
     {
         foreach (['A.ONE', 'B.TWO', 'C.THREE'] as $index => $name) {
