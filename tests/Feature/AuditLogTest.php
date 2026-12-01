@@ -149,6 +149,29 @@ class AuditLogTest extends TestCase
         $this->assertSame([], $body['data']);
     }
 
+    public function test_paging_does_not_use_offset_fetch()
+    {
+        foreach (['A.ONE', 'B.TWO', 'C.THREE'] as $index => $name) {
+            $this->log($name, '15000' . $index, '2026-10-2' . ($index + 1) . ' 09:00:00');
+        }
+
+        $captured = [];
+        \DB::listen(function ($query) use (&$captured) {
+            $captured[] = strtolower($query->sql);
+        });
+
+        $body = $this->admin()->getJson('/datatable_audit_log?draw=2&start=2&length=1')
+            ->assertOk()->json();
+
+        $this->assertCount(1, $body['data']);
+        $this->assertSame('A.ONE', $body['data'][0]['reference']);
+
+        foreach ($captured as $sql) {
+            $this->assertStringNotContainsString(' offset ', $sql);
+            $this->assertStringNotContainsString('fetch next', $sql);
+        }
+    }
+
     public function test_an_unreadable_date_falls_back_to_the_default_window()
     {
         $this->log('NEW.ROW', '1500002', '2026-11-20 09:00:00');
