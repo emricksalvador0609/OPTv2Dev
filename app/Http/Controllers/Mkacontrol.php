@@ -1577,7 +1577,8 @@ return $s->isbn;
     }
     public function datatable_generate_allocation_isbn(Request $request) {
 
-            $projdocnum = $request->query('projdocnum');
+            // SEC-03: document numbers are digits only.
+            $projdocnum = docnum_only($request->query('projdocnum'));
             $isbn = $request->query('isbn');
 
             $expISBN = explode(",",$isbn);
@@ -2478,7 +2479,8 @@ return $s->isbn;
     public function datatable_changeisbn_projection_list(Request $request) {
 
         $pernr = session('pernr');
-        $basedocnum = $request->query('basedocnum');
+        // SEC-03: document numbers are digits only.
+        $basedocnum = docnum_only($request->query('basedocnum'));
         $date_now_full = date_now();
         $num = 0;
         $qchangeisbnprojectionlist = OPTv2Projectiond::from('OPTV2PROJECTIOND as t1')
@@ -2991,10 +2993,9 @@ foreach ($isbnPrev3YearSalesHistory as $salesData) {
     public function datatable_insertedisbn_finalreq_list(Request $request) {
 
         $pernr = session('pernr');
-        // SEC-03: document numbers are digits only. Anything else becomes "0",
-        // which matches no row, instead of reaching the SQL text.
-        $rawBasedocnum = (string) $request->query('basedocnum', '');
-        $basedocnum = ctype_digit($rawBasedocnum) ? $rawBasedocnum : '0';
+        // SEC-03: document numbers are digits only, so a crafted value can
+        // never reach the SQL text.
+        $basedocnum = docnum_only($request->query('basedocnum'));
         $filter = $request->query('filter');
       
         // $notapprovedfinalreqisbn =  OPTv2FinalReq::where('BASEDOCNUM',$basedocnum)
@@ -3249,7 +3250,8 @@ foreach ($isbnPrev3YearSalesHistory as $salesData) {
     public function datatable_stockallocate_isbn_user_list(Request $request) {
 
         $pernr = session('pernr');
-        $basedocnum = $request->query('basedocnum');
+        // SEC-03: document numbers are digits only.
+        $basedocnum = docnum_only($request->query('basedocnum'));
         $isbn = $request->query('isbn');
       
         $num = 0;
@@ -3384,7 +3386,9 @@ foreach ($isbnPrev3YearSalesHistory as $salesData) {
         }
 
     
-        foreach ($qisbnstockallocationbranchwhouseqty as $bwqty) {
+        // Undefined when the projection has no matching row; an empty list must
+        // not turn the screen into a 500.
+        foreach (($qisbnstockallocationbranchwhouseqty ?? collect()) as $bwqty) {
 
             $branchwhouse = $bwqty->BRANCHWHOUSE;
             $projtnbwqty = $bwqty->TOTALPROJTN;
@@ -3405,8 +3409,9 @@ foreach ($isbnPrev3YearSalesHistory as $salesData) {
     public function datatable_stock_allocation_list(Request $request) {
 
         $pernr = session('pernr');
-        $basedocnum = $request->query('basedocnum');
-      
+        // SEC-03: document numbers are digits only.
+        $basedocnum = docnum_only($request->query('basedocnum'));
+
         $num = 0;
         
         $alreadyallocatedisbn =  OPTv2Allocated::where('BASEDOCNUM',$basedocnum)
