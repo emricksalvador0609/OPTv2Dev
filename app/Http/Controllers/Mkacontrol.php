@@ -1577,7 +1577,8 @@ return $s->isbn;
     }
     public function datatable_generate_allocation_isbn(Request $request) {
 
-            $projdocnum = $request->query('projdocnum');
+            // SEC-03: document numbers are digits only.
+            $projdocnum = docnum_only($request->query('projdocnum'));
             $isbn = $request->query('isbn');
 
             $expISBN = explode(",",$isbn);
@@ -2478,7 +2479,8 @@ return $s->isbn;
     public function datatable_changeisbn_projection_list(Request $request) {
 
         $pernr = session('pernr');
-        $basedocnum = $request->query('basedocnum');
+        // SEC-03: document numbers are digits only.
+        $basedocnum = docnum_only($request->query('basedocnum'));
         $date_now_full = date_now();
         $num = 0;
         $qchangeisbnprojectionlist = OPTv2Projectiond::from('OPTV2PROJECTIOND as t1')
@@ -2991,7 +2993,9 @@ foreach ($isbnPrev3YearSalesHistory as $salesData) {
     public function datatable_insertedisbn_finalreq_list(Request $request) {
 
         $pernr = session('pernr');
-        $basedocnum = $request->query('basedocnum');
+        // SEC-03: document numbers are digits only, so a crafted value can
+        // never reach the SQL text.
+        $basedocnum = docnum_only($request->query('basedocnum'));
         $filter = $request->query('filter');
       
         // $notapprovedfinalreqisbn =  OPTv2FinalReq::where('BASEDOCNUM',$basedocnum)
@@ -3004,12 +3008,13 @@ foreach ($isbnPrev3YearSalesHistory as $salesData) {
         $num = 0;
         
         $_qisbnforapprovalfinalreq = OPTv2Projectiond::from('OPTV2PROJECTIOND as t1')
-                                            ->select(
-                                                "EAN11",
-                                                DB::raw("MAX(DESCRIPTION) as DESCRIPTION"),
-                                                DB::raw("SUM(CAST(QTY AS INT)) as TOTALPROJTN"),
-                                                DB::raw("(SELECT TOP 1 PROPOSEREQQTY FROM OPTV2FINALREQ t2 WHERE t2.EAN11 = t1.EAN11 AND t2.BASEDOCNUM = '".$basedocnum."' ) as PROPOSEREQQTY"),
-                                                DB::raw("(SELECT TOP 1 BUFFSTOCKQTY FROM OPTV2FINALREQ t2 WHERE t2.EAN11 = t1.EAN11 AND t2.BASEDOCNUM = '".$basedocnum."' ) as BUFFSTOCKQTY")
+                                            ->selectRaw(
+                                                "EAN11,
+                                                MAX(DESCRIPTION) as DESCRIPTION,
+                                                SUM(CAST(QTY AS INT)) as TOTALPROJTN,
+                                                (SELECT TOP 1 PROPOSEREQQTY FROM OPTV2FINALREQ t2 WHERE t2.EAN11 = t1.EAN11 AND t2.BASEDOCNUM = ?) as PROPOSEREQQTY,
+                                                (SELECT TOP 1 BUFFSTOCKQTY FROM OPTV2FINALREQ t2 WHERE t2.EAN11 = t1.EAN11 AND t2.BASEDOCNUM = ?) as BUFFSTOCKQTY",
+                                                [$basedocnum, $basedocnum]
                                                 )
                                             ->where('BASEDOCNUM',$basedocnum)
                                             ->whereExists(function ($query) use ($basedocnum) {
@@ -3026,13 +3031,13 @@ foreach ($isbnPrev3YearSalesHistory as $salesData) {
                                             ;
     
         if($filter == '0'){
-            $_qisbnforapprovalfinalreq->whereRaw("(SELECT PROPOSEREQQTY FROM OPTV2FINALREQ t2 WHERE t2.EAN11 = t1.EAN11 AND t2.BASEDOCNUM = '".$basedocnum."' )  < 1");
+            $_qisbnforapprovalfinalreq->whereRaw("(SELECT PROPOSEREQQTY FROM OPTV2FINALREQ t2 WHERE t2.EAN11 = t1.EAN11 AND t2.BASEDOCNUM = ? )  < 1", [$basedocnum]);
 
         }
 
         if($filter == '2'){
 
-            $_qisbnforapprovalfinalreq->whereRaw("(SELECT PROPOSEREQQTY FROM OPTV2FINALREQ t2 WHERE t2.EAN11 = t1.EAN11 AND t2.BASEDOCNUM = '".$basedocnum."' )  > 0");
+            $_qisbnforapprovalfinalreq->whereRaw("(SELECT PROPOSEREQQTY FROM OPTV2FINALREQ t2 WHERE t2.EAN11 = t1.EAN11 AND t2.BASEDOCNUM = ? )  > 0", [$basedocnum]);
 
         }
 
@@ -3245,7 +3250,8 @@ foreach ($isbnPrev3YearSalesHistory as $salesData) {
     public function datatable_stockallocate_isbn_user_list(Request $request) {
 
         $pernr = session('pernr');
-        $basedocnum = $request->query('basedocnum');
+        // SEC-03: document numbers are digits only.
+        $basedocnum = docnum_only($request->query('basedocnum'));
         $isbn = $request->query('isbn');
       
         $num = 0;
@@ -3380,7 +3386,9 @@ foreach ($isbnPrev3YearSalesHistory as $salesData) {
         }
 
     
-        foreach ($qisbnstockallocationbranchwhouseqty as $bwqty) {
+        // Undefined when the projection has no matching row; an empty list must
+        // not turn the screen into a 500.
+        foreach (($qisbnstockallocationbranchwhouseqty ?? collect()) as $bwqty) {
 
             $branchwhouse = $bwqty->BRANCHWHOUSE;
             $projtnbwqty = $bwqty->TOTALPROJTN;
@@ -3401,8 +3409,9 @@ foreach ($isbnPrev3YearSalesHistory as $salesData) {
     public function datatable_stock_allocation_list(Request $request) {
 
         $pernr = session('pernr');
-        $basedocnum = $request->query('basedocnum');
-      
+        // SEC-03: document numbers are digits only.
+        $basedocnum = docnum_only($request->query('basedocnum'));
+
         $num = 0;
         
         $alreadyallocatedisbn =  OPTv2Allocated::where('BASEDOCNUM',$basedocnum)

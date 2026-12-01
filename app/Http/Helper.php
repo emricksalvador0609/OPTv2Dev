@@ -737,6 +737,8 @@ if (!function_exists('yourFunction')) {
       }
       function pernrqty_stockallocate_approved_isbn ($basedocnum,$isbn,$username) {
 
+            $basedocnum = docnum_only($basedocnum);
+
             $type = [
                   '0',
                   '1'
@@ -746,13 +748,14 @@ if (!function_exists('yourFunction')) {
       
             $e = OPTv2Projectiond::from('OPTV2PROJECTIOND as t1')
             ->leftJoin('OPTV2PROJECTIONH as t2','t1.DOCNUM','=','t2.DOCNUM')
-            ->select(
-                "EAN11",
-                DB::raw("MAX(t2.PERNR) as PERNR"),
-                DB::raw("MAX(t2.USERNAME) as USERNAME"),
-                DB::raw("MAX(DESCRIPTION) as DESCRIPTION"),
-                DB::raw("MAX(AUTHOR) as AUTHOR"),
-                DB::raw("(SELECT PROPOSEREQQTY FROM OPTV2FINALREQ t3 WHERE t3.EAN11 = t1.EAN11 AND t3.BASEDOCNUM = '".$basedocnum."' ) as PROPOSEREQQTY")
+            ->selectRaw(
+                "EAN11,
+                MAX(t2.PERNR) as PERNR,
+                MAX(t2.USERNAME) as USERNAME,
+                MAX(DESCRIPTION) as DESCRIPTION,
+                MAX(AUTHOR) as AUTHOR,
+                (SELECT PROPOSEREQQTY FROM OPTV2FINALREQ t3 WHERE t3.EAN11 = t1.EAN11 AND t3.BASEDOCNUM = ?) as PROPOSEREQQTY",
+                [$basedocnum]
                 )
             ->where('t1.USERNAME',$username)
             ->where('t1.BASEDOCNUM',$basedocnum)
@@ -1446,6 +1449,7 @@ if (!function_exists('yourFunction')) {
       }
       function projectionDetails($id,$username) {
 
+            $id = docnum_only($id);
 
             $q = OPTv2Projectionh::where('BASEDOCNUM',$id)
                                     ->where('USERNAME',$username)
@@ -1453,15 +1457,15 @@ if (!function_exists('yourFunction')) {
                                           
                                                 (SELECT COUNT(DISTINCT APPROVER1) FROM OPTV2PROJECTIONH b 
                                                       WHERE 
-                                                      BASEDOCNUM = '".$id."' AND 
-                                                      USERNAME = '".$username."' AND 
+                                                      BASEDOCNUM = ? AND 
+                                                      USERNAME = ? AND 
                                                       APPROVER1 IS NOT NULL) as CNTAPPROVER1,
                                                 (SELECT COUNT(DISTINCT APPROVER2) FROM OPTV2PROJECTIONH b 
                                                       WHERE 
-                                                      BASEDOCNUM = '".$id."' AND 
-                                                      USERNAME = '".$username."' AND 
+                                                      BASEDOCNUM = ? AND 
+                                                      USERNAME = ? AND 
                                                       APPROVER1 IS NOT NULL) as CNTAPPROVER2
-                                    ")
+                                    ", [$id, $username, $id, $username])
                                     ->first();
              
                             
@@ -1617,6 +1621,15 @@ function capitalizeDecent($string) {
             else {
 		      return 0 ;  
             }
+      }
+
+      /**
+       * SEC-03: document numbers are digits only. Anything else becomes "0",
+       * which matches no row, so a crafted value never reaches the SQL text.
+       */
+      function docnum_only($value) {
+            $value = trim((string) $value);
+            return ctype_digit($value) ? $value : '0';
       }
 
       function date_now($type = "date") {
