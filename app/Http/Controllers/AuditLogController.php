@@ -173,7 +173,11 @@ class AuditLogController extends Controller
         $bindings[] = $start + 1;
         $bindings[] = $start + $length;
 
-        return \DB::select($sql, $bindings);
+        // Raw queries use the default connection, and live defaults to a
+        // different database. Always pin to the table's own connection.
+        $connection = (new OPTv2Logs())->getConnectionName();
+
+        return \DB::connection($connection)->select($sql, $bindings);
     }
 
     /**
