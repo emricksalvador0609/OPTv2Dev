@@ -2991,7 +2991,10 @@ foreach ($isbnPrev3YearSalesHistory as $salesData) {
     public function datatable_insertedisbn_finalreq_list(Request $request) {
 
         $pernr = session('pernr');
-        $basedocnum = $request->query('basedocnum');
+        // SEC-03: document numbers are digits only. Anything else becomes "0",
+        // which matches no row, instead of reaching the SQL text.
+        $rawBasedocnum = (string) $request->query('basedocnum', '');
+        $basedocnum = ctype_digit($rawBasedocnum) ? $rawBasedocnum : '0';
         $filter = $request->query('filter');
       
         // $notapprovedfinalreqisbn =  OPTv2FinalReq::where('BASEDOCNUM',$basedocnum)
@@ -3004,12 +3007,13 @@ foreach ($isbnPrev3YearSalesHistory as $salesData) {
         $num = 0;
         
         $_qisbnforapprovalfinalreq = OPTv2Projectiond::from('OPTV2PROJECTIOND as t1')
-                                            ->select(
-                                                "EAN11",
-                                                DB::raw("MAX(DESCRIPTION) as DESCRIPTION"),
-                                                DB::raw("SUM(CAST(QTY AS INT)) as TOTALPROJTN"),
-                                                DB::raw("(SELECT TOP 1 PROPOSEREQQTY FROM OPTV2FINALREQ t2 WHERE t2.EAN11 = t1.EAN11 AND t2.BASEDOCNUM = '".$basedocnum."' ) as PROPOSEREQQTY"),
-                                                DB::raw("(SELECT TOP 1 BUFFSTOCKQTY FROM OPTV2FINALREQ t2 WHERE t2.EAN11 = t1.EAN11 AND t2.BASEDOCNUM = '".$basedocnum."' ) as BUFFSTOCKQTY")
+                                            ->selectRaw(
+                                                "EAN11,
+                                                MAX(DESCRIPTION) as DESCRIPTION,
+                                                SUM(CAST(QTY AS INT)) as TOTALPROJTN,
+                                                (SELECT TOP 1 PROPOSEREQQTY FROM OPTV2FINALREQ t2 WHERE t2.EAN11 = t1.EAN11 AND t2.BASEDOCNUM = ?) as PROPOSEREQQTY,
+                                                (SELECT TOP 1 BUFFSTOCKQTY FROM OPTV2FINALREQ t2 WHERE t2.EAN11 = t1.EAN11 AND t2.BASEDOCNUM = ?) as BUFFSTOCKQTY",
+                                                [$basedocnum, $basedocnum]
                                                 )
                                             ->where('BASEDOCNUM',$basedocnum)
                                             ->whereExists(function ($query) use ($basedocnum) {
@@ -3026,13 +3030,13 @@ foreach ($isbnPrev3YearSalesHistory as $salesData) {
                                             ;
     
         if($filter == '0'){
-            $_qisbnforapprovalfinalreq->whereRaw("(SELECT PROPOSEREQQTY FROM OPTV2FINALREQ t2 WHERE t2.EAN11 = t1.EAN11 AND t2.BASEDOCNUM = '".$basedocnum."' )  < 1");
+            $_qisbnforapprovalfinalreq->whereRaw("(SELECT PROPOSEREQQTY FROM OPTV2FINALREQ t2 WHERE t2.EAN11 = t1.EAN11 AND t2.BASEDOCNUM = ? )  < 1", [$basedocnum]);
 
         }
 
         if($filter == '2'){
 
-            $_qisbnforapprovalfinalreq->whereRaw("(SELECT PROPOSEREQQTY FROM OPTV2FINALREQ t2 WHERE t2.EAN11 = t1.EAN11 AND t2.BASEDOCNUM = '".$basedocnum."' )  > 0");
+            $_qisbnforapprovalfinalreq->whereRaw("(SELECT PROPOSEREQQTY FROM OPTV2FINALREQ t2 WHERE t2.EAN11 = t1.EAN11 AND t2.BASEDOCNUM = ? )  > 0", [$basedocnum]);
 
         }
 
