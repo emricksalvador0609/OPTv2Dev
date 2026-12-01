@@ -77,11 +77,7 @@ class AuditLogController extends Controller
         $column = self::ORDER_COLUMNS[(int) $request->input('order.0.column', 5)] ?? 'DOCDATE';
         $direction = strtolower((string) $request->input('order.0.dir', 'desc')) === 'asc' ? 'asc' : 'desc';
 
-        $entries = $query->orderBy($column, $direction)
-            ->orderBy('id', $direction)
-            ->skip($start)
-            ->take($length)
-            ->get();
+        $entries = $this->pageEntries($request, $search, $column, $direction, $start, $length);
 
         $unlocked = $signIns->unlockIndex();
 
@@ -142,23 +138,68 @@ class AuditLogController extends Controller
     }
 
     /**
+     * One page of rows without OFFSET/FETCH.
+     *
+     * The live SQL Server rejects `OFFSET … FETCH`, which Laravel 8 emits for
+     * any page after the first. ROW_NUMBER works on every supported version.
+     *
+     * @return array<int, object>
+     */
+    private function pageEntries(Request $request, string $search, string $column, string $direction, int $start, int $length): array
+    {
+        [$from, $to] = $this->bounds($request);
+
+        $types = array_keys(self::EVENTS);
+        $sql = 'select * from (select *, row_number() over (order by ['
+            . $column . '] ' . $direction . ', [id] ' . $direction . ') as row_num'
+            . ' from [OPTV2LOGS] where [LOGTYPE] in (' . implode(',', array_fill(0, count($types), '?')) . ')'
+            . ' and [DOCDATE] >= ?';
+
+        $bindings = array_values($types);
+        $bindings[] = $from->startOfDay()->format('Y-m-d H:i:s');
+
+        if ($to) {
+            $sql .= ' and [DOCDATE] <= ?';
+            $bindings[] = $to->endOfDay()->format('Y-m-d H:i:s');
+        }
+
+        if ($search !== '') {
+            $like = '%' . $search . '%';
+            $sql .= ' and ([REFERENCE] like ? or [USERID] like ? or [REMARKS] like ? or [LOGTYPE] like ?)';
+            array_push($bindings, $like, $like, $like, $like);
+        }
+
+        $sql .= ') ranked where row_num between ? and ?';
+        $bindings[] = $start + 1;
+        $bindings[] = $start + $length;
+
+        return \DB::select($sql, $bindings);
+    }
+
+    /**
      * Default window keeps the query bounded. Both bounds are optional and
      * ignored when unreadable, so a bad query string cannot empty the screen.
      */
     private function applyWindow($query, Request $request): void
     {
-        $from = $this->date($request->input('from'));
-        $to = $this->date($request->input('to'));
+        [$from, $to] = $this->bounds($request);
 
-        $query->where(
-            'DOCDATE',
-            '>=',
-            ($from ?? now()->subDays(self::DEFAULT_WINDOW_DAYS))->startOfDay()->format('Y-m-d H:i:s')
-        );
+        $query->where('DOCDATE', '>=', $from->startOfDay()->format('Y-m-d H:i:s'));
 
         if ($to) {
             $query->where('DOCDATE', '<=', $to->endOfDay()->format('Y-m-d H:i:s'));
         }
+    }
+
+    /**
+     * @return array{0: Carbon, 1: Carbon|null}
+     */
+    private function bounds(Request $request): array
+    {
+        $from = $this->date($request->input('from')) ?? now()->subDays(self::DEFAULT_WINDOW_DAYS);
+        $to = $this->date($request->input('to'));
+
+        return [$from, $to];
     }
 
     private function date($value): ?Carbon
