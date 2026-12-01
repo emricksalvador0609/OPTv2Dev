@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\OPTv2Logs;
+use App\Services\LoginGuard;
 use App\Services\PasswordAudit;
 use App\Services\SignInAudit;
 use Carbon\Carbon;
@@ -88,6 +89,10 @@ class AuditLogController extends Controller
             $username = trim((string) $entry->REFERENCE);
             $ip = $signIns->ipFromRemarks($entry->REMARKS);
             $isLockEvent = in_array($type, [SignInAudit::FAILED, SignInAudit::LOCKED], true);
+            // A lock ends on its own after LOCK_MINUTES; after that there is
+            // nothing to clear, so the row must stop offering the action.
+            $withinWindow = $entry->DOCDATE
+                && Carbon::parse($entry->DOCDATE)->greaterThan(now()->subMinutes(LoginGuard::LOCK_MINUTES));
 
             $rows[] = [
                 'num' => ++$number,
@@ -96,7 +101,7 @@ class AuditLogController extends Controller
                 'event' => self::EVENTS[$type] ?? Str::headline($type),
                 'remarks' => Str::headline((string) $entry->REMARKS),
                 'ip' => $ip,
-                'unlock' => $isLockEvent && $ip !== null
+                'unlock' => $isLockEvent && $ip !== null && $withinWindow
                     && ($unlocked[$username]['all'] ?? 0) < (int) $entry->id
                     && ($unlocked[$username][$ip] ?? 0) < (int) $entry->id,
                 'docdate' => $entry->DOCDATE
@@ -131,10 +136,19 @@ class AuditLogController extends Controller
             'ip' => 'nullable|ip',
         ]);
 
+        $username = trim((string) $data['username']);
         $ip = trim((string) ($data['ip'] ?? ''));
-        $audit->unlocked((string) $data['username'], $ip === '' ? null : $ip, 'audit screen');
+        $ip = $ip === '' ? null : $ip;
 
-        return back()->with('successmessage', 'Lockout cleared for ' . $data['username'] . '.');
+        // Nothing is locked any more: do not add a marker for a lock that
+        // already expired while the page was open.
+        if ($ip !== null && !app(LoginGuard::class)->isLocked($username, $ip)) {
+            return back()->with('successmessage', 'No active lock for ' . $username . ' at ' . $ip . '.');
+        }
+
+        $audit->unlocked($username, $ip, 'audit screen');
+
+        return back()->with('successmessage', 'Lockout cleared for ' . $username . '.');
     }
 
     /**

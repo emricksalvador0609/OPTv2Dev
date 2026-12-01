@@ -259,6 +259,15 @@ class LoginLockoutTest extends TestCase
         ]);
     }
 
+    public function test_unlock_does_nothing_when_the_pair_is_not_locked()
+    {
+        $this->admin()->post('/audit-log/unlock', [
+            'username' => self::USERNAME, 'ip' => '10.0.0.5',
+        ])->assertRedirect()->assertSessionHas('successmessage');
+
+        $this->assertDatabaseMissing('OPTV2LOGS', ['LOGTYPE' => 'loginunlock']);
+    }
+
     public function test_unlock_endpoint_rejects_a_non_address_value()
     {
         for ($attempt = 0; $attempt < 3; $attempt++) {

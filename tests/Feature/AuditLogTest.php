@@ -163,6 +163,17 @@ class AuditLogTest extends TestCase
         $this->assertSame('A.ONE', $body['data'][0]['reference']);
     }
 
+    public function test_a_lock_row_outside_its_window_no_longer_offers_unlock()
+    {
+        $this->log('OLD.LOCK', '1500099', now()->subMinutes(20)->format('Y-m-d H:i:s'), 'loginlocked', 'locked; ip=10.0.0.5;');
+
+        $rows = $this->admin()->getJson('/datatable_audit_log?from=2000-01-01')->assertOk()->json()['data'];
+        $row = collect($rows)->firstWhere('event', 'Sign-in Locked');
+
+        $this->assertNotNull($row);
+        $this->assertFalse($row['unlock']);
+    }
+
     public function test_paging_does_not_use_offset_fetch()
     {
         foreach (['A.ONE', 'B.TWO', 'C.THREE'] as $index => $name) {
