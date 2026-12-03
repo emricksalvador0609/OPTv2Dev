@@ -30,10 +30,9 @@ class AuditLogController extends Controller
      */
     private const ORDER_COLUMNS = [
         1 => 'REFERENCE',
-        2 => 'USERID',
-        3 => 'LOGTYPE',
-        4 => 'REMARKS',
-        5 => 'DOCDATE',
+        2 => 'LOGTYPE',
+        3 => 'REMARKS',
+        4 => 'DOCDATE',
     ];
 
     private const DEFAULT_WINDOW_DAYS = 90;
@@ -75,7 +74,7 @@ class AuditLogController extends Controller
 
         $filtered = (clone $query)->count();
 
-        $column = self::ORDER_COLUMNS[(int) $request->input('order.0.column', 5)] ?? 'DOCDATE';
+        $column = self::ORDER_COLUMNS[(int) $request->input('order.0.column', 4)] ?? 'DOCDATE';
         $direction = strtolower((string) $request->input('order.0.dir', 'desc')) === 'asc' ? 'asc' : 'desc';
 
         $entries = $this->pageEntries($request, $search, $column, $direction, $start, $length);
@@ -97,7 +96,6 @@ class AuditLogController extends Controller
             $rows[] = [
                 'num' => ++$number,
                 'reference' => $entry->REFERENCE,
-                'userid' => $entry->USERID,
                 'event' => self::EVENTS[$type] ?? Str::headline($type),
                 'remarks' => Str::headline((string) $entry->REMARKS),
                 'ip' => $ip,

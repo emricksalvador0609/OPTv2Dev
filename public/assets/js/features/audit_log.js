@@ -21,10 +21,9 @@
         columns: [
             { data: 'num', orderable: false },
             { data: 'reference' },
-            { data: 'userid' },
             { data: 'event' },
             { data: 'remarks', orderable: false },
-            { data: { _: 'docdate', sort: 'timestamp' } },
+            { data: { _: 'docdate', sort: 'timestamp' }, className: 'audit-date' },
             {
                 data: 'unlock',
                 orderable: false,
@@ -36,7 +35,7 @@
                 },
             },
         ],
-        order: [[5, 'desc']],
+        order: [[4, 'desc']],
         pageLength: 25,
         lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
         autoWidth: false,

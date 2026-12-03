@@ -35,7 +35,6 @@
                                 <tr>
                                     <th width="1%" class="text-600">#</th>
                                     <th>Username</th>
-                                    <th>Employee no.</th>
                                     <th>Event</th>
                                     <th>Details</th>
                                     <th>Date and time</th>

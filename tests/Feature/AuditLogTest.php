@@ -76,7 +76,8 @@ class AuditLogTest extends TestCase
         $this->admin()->get('/audit-log')->assertOk()
             ->assertSee('id="audit-log-table"', false)
             ->assertSee('assets/js/features/audit_log.js', false)
-            ->assertSee('assets/css/features/audit_log.css', false);
+            ->assertSee('assets/css/features/audit_log.css', false)
+            ->assertDontSee('Employee no.');
     }
 
     public function test_data_endpoint_returns_only_password_changes_newest_first()
@@ -105,7 +106,7 @@ class AuditLogTest extends TestCase
             $this->log($name, '15000' . $index, '2026-10-2' . ($index + 1) . ' 09:00:00');
         }
 
-        $body = $this->admin()->getJson('/datatable_audit_log?draw=7&start=1&length=1&order[0][column]=5&order[0][dir]=desc')
+        $body = $this->admin()->getJson('/datatable_audit_log?draw=7&start=1&length=1&order[0][column]=4&order[0][dir]=desc')
             ->assertOk()->json();
 
         $this->assertSame(7, $body['draw']);
@@ -114,6 +115,7 @@ class AuditLogTest extends TestCase
         $this->assertCount(1, $body['data']);
         $this->assertSame('B.TWO', $body['data'][0]['reference']);
         $this->assertSame(2, $body['data'][0]['num']);
+        $this->assertArrayNotHasKey('userid', $body['data'][0]);
     }
 
     public function test_data_endpoint_searches_across_the_row()

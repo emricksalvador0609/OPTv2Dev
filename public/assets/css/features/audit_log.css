@@ -8,3 +8,8 @@
 .audit-log-table td {
     vertical-align: middle;
 }
+
+/* Date and time stay on one line; removing the employee column gave it room. */
+.audit-log-table td.audit-date {
+    white-space: nowrap;
+}
