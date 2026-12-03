@@ -23,7 +23,7 @@
             { data: 'reference' },
             { data: 'event' },
             { data: 'remarks', orderable: false },
-            { data: { _: 'docdate', sort: 'timestamp' }, className: 'audit-date' },
+            { data: { _: 'docdate', sort: 'timestamp' }, className: 'dt-center audit-date' },
             {
                 data: 'unlock',
                 orderable: false,
