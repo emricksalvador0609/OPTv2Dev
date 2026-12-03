@@ -96,7 +96,7 @@ class AuditLogTest extends TestCase
         $this->assertSame('28 Oct 2026, 3:40:00 PM', $body['data'][0]['docdate']);
         $this->assertSame('2026-10-28 15:40:00', $body['data'][0]['timestamp']);
         $this->assertSame('Password Changed', $body['data'][0]['event']);
-        $this->assertSame('Password Changed', $body['data'][0]['remarks']);
+        $this->assertSame('', $body['data'][0]['remarks']);
         $this->assertStringNotContainsString('9781234567890', json_encode($body));
     }
 

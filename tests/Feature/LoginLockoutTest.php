@@ -366,6 +366,30 @@ class LoginLockoutTest extends TestCase
         $this->assertTrue($stillLocked['unlock']);
     }
 
+    public function test_audit_details_do_not_repeat_the_event_name()
+    {
+        $this->signIn('10.0.0.5', 'wrong-password');
+        $this->flushSession();
+        $this->signIn('10.0.0.5', self::PASSWORD)->assertSessionHas('staff', 2);
+
+        $rows = collect($this->admin()->getJson('/datatable_audit_log')->json()['data']);
+
+        $this->assertSame('Failure #1; IP = 10.0.0.5', $rows->firstWhere('event', 'Sign-in Failed')['remarks']);
+        $this->assertSame('IP = 10.0.0.5', $rows->firstWhere('event', 'Signed In')['remarks']);
+    }
+
+    public function test_lock_row_details_state_the_duration_and_address()
+    {
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            $this->signIn('10.0.0.5', 'wrong-password');
+        }
+
+        $rows = collect($this->admin()->getJson('/datatable_audit_log')->json()['data']);
+        $locked = $rows->firstWhere('event', 'Sign-in Locked');
+
+        $this->assertSame('Locked for 15 minutes; IP = 10.0.0.5', $locked['remarks']);
+    }
+
     public function test_a_repeated_sign_in_within_five_minutes_is_not_logged_twice()
     {
         $this->signIn('10.0.0.5', self::PASSWORD)->assertSessionHas('staff', 2);

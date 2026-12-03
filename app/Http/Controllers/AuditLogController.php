@@ -97,7 +97,7 @@ class AuditLogController extends Controller
                 'num' => ++$number,
                 'reference' => $entry->REFERENCE,
                 'event' => self::EVENTS[$type] ?? Str::headline($type),
-                'remarks' => Str::headline((string) $entry->REMARKS),
+                'remarks' => $this->details($type, (string) $entry->REMARKS, $ip),
                 'ip' => $ip,
                 'unlock' => $isLockEvent && $ip !== null && $withinWindow
                     && ($unlocked[$username]['all'] ?? 0) < (int) $entry->id
@@ -117,6 +117,44 @@ class AuditLogController extends Controller
             'recordsFiltered' => $filtered,
             'data' => $rows,
         ]);
+    }
+
+    /**
+     * Human line for the Details column. The stored remark stays machine
+     * readable (`ip=…;` is parsed for the action), and the event column already
+     * names the event, so the detail must not repeat it.
+     */
+    private function details(string $type, string $remarks, ?string $ip): string
+    {
+        $address = $ip === null ? '' : 'IP = ' . $ip;
+        $suffix = $address === '' ? '' : '; ' . $address;
+
+        switch ($type) {
+            case SignInAudit::FAILED:
+                $attempt = preg_match('/#(\d+)/', $remarks, $match) ? $match[1] : '1';
+
+                return 'Failure #' . $attempt . $suffix;
+
+            case SignInAudit::LOCKED:
+                return 'Locked for ' . LoginGuard::LOCK_MINUTES . ' minutes' . $suffix;
+
+            case SignInAudit::SUCCESS:
+                return $address;
+
+            case SignInAudit::LOGOUT:
+                return '';
+
+            case SignInAudit::UNLOCKED:
+                $by = preg_match('/unlocked by ([^;]+);/', $remarks, $match) ? trim($match[1]) : 'audit screen';
+
+                return 'Cleared by ' . ucfirst($by) . $suffix;
+
+            case PasswordAudit::LOG_TYPE:
+                return '';
+
+            default:
+                return Str::headline($remarks);
+        }
     }
 
     /**
