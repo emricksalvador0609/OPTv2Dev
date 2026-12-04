@@ -16,6 +16,7 @@
             data: (query) => {
                 query.from = document.getElementById('audit-from')?.value || '';
                 query.to = document.getElementById('audit-to')?.value || '';
+                query.group = document.getElementById('audit-event')?.value || 'all';
             },
         },
         columns: [
@@ -72,6 +73,11 @@
             button.prop('disabled', false).text('Unlock');
             window.alert('Could not clear the lockout. Please try again.');
         });
+    });
+
+    // Event group applies immediately; the date range keeps its Apply button.
+    document.getElementById('audit-event')?.addEventListener('change', () => {
+        dataTable.ajax.reload(null, true);
     });
 
     // Date window. Empty means the server default: last 90 days.

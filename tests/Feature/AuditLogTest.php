@@ -77,7 +77,9 @@ class AuditLogTest extends TestCase
             ->assertSee('id="audit-log-table"', false)
             ->assertSee('assets/js/features/audit_log.js', false)
             ->assertSee('assets/css/features/audit_log.css', false)
-            ->assertDontSee('Employee no.');
+            ->assertDontSee('Employee no.')
+            ->assertSee('id="audit-event"', false)
+            ->assertSee('Sign-outs');
     }
 
     public function test_data_endpoint_returns_only_password_changes_newest_first()
@@ -163,6 +165,40 @@ class AuditLogTest extends TestCase
 
         $this->assertSame(1, $body['recordsTotal']);
         $this->assertSame('A.ONE', $body['data'][0]['reference']);
+    }
+
+    public function test_the_event_group_filters_the_rows()
+    {
+        $this->log('PW.CHANGE', '1500001', '2026-11-20 09:00:00');
+        $this->log('SIGN.IN', '1500002', '2026-11-20 10:00:00', 'login', 'signed in; ip=10.0.0.5;');
+        $this->log('FAIL.ROW', '1500003', '2026-11-20 11:00:00', 'loginfailed', 'failed sign-in #1; ip=10.0.0.5;');
+        $this->log('SIGN.OUT', '1500004', '2026-11-20 12:00:00', 'logout', 'signed out;');
+
+        $all = $this->admin()->getJson('/datatable_audit_log')->json();
+        $this->assertSame(4, $all['recordsTotal']);
+
+        $cases = [
+            'signin' => 'SIGN.IN',
+            'failure' => 'FAIL.ROW',
+            'signout' => 'SIGN.OUT',
+            'account' => 'PW.CHANGE',
+        ];
+
+        foreach ($cases as $group => $expected) {
+            $body = $this->admin()->getJson('/datatable_audit_log?group=' . $group)->json();
+            $this->assertSame(1, $body['recordsTotal'], 'group ' . $group);
+            $this->assertSame($expected, $body['data'][0]['reference'], 'group ' . $group);
+        }
+    }
+
+    public function test_an_unknown_event_group_falls_back_to_everything()
+    {
+        $this->log('PW.CHANGE', '1500001', '2026-11-20 09:00:00');
+        $this->log('SIGN.OUT', '1500004', '2026-11-20 12:00:00', 'logout', 'signed out;');
+
+        $body = $this->admin()->getJson('/datatable_audit_log?group=whatever')->json();
+
+        $this->assertSame(2, $body['recordsTotal']);
     }
 
     public function test_a_lock_row_outside_its_window_no_longer_offers_unlock()

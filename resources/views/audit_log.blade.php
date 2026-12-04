@@ -26,6 +26,15 @@
                         <label class="mb-0 fs--1 text-600">To
                             <input type="date" id="audit-to" class="form-control form-control-sm">
                         </label>
+                        <label class="mb-0 fs--1 text-600">Event
+                            <select id="audit-event" class="form-select form-select-sm">
+                                <option value="all">All</option>
+                                <option value="signin">Sign-ins</option>
+                                <option value="failure">Failures</option>
+                                <option value="signout">Sign-outs</option>
+                                <option value="account">Account changes</option>
+                            </select>
+                        </label>
                         <button type="button" id="audit-apply" class="btn btn-sm btn-primary">Apply</button>
                         <span class="text-600 fs--1 ms-2">Empty dates show the last 90 days.</span>
                     </div>

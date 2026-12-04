@@ -35,6 +35,16 @@ class AuditLogController extends Controller
         4 => 'DOCDATE',
     ];
 
+    /**
+     * Dropdown groups. An unknown value means "all".
+     */
+    private const GROUPS = [
+        'signin' => [SignInAudit::SUCCESS],
+        'failure' => [SignInAudit::FAILED, SignInAudit::LOCKED, SignInAudit::UNLOCKED],
+        'signout' => [SignInAudit::LOGOUT],
+        'account' => [PasswordAudit::LOG_TYPE],
+    ];
+
     private const DEFAULT_WINDOW_DAYS = 90;
 
     private const MAX_PAGE = 1000;
@@ -57,7 +67,9 @@ class AuditLogController extends Controller
         $length = $length < 1 ? self::MAX_PAGE : min($length, self::MAX_PAGE);
         $search = trim((string) $request->input('search.value', ''));
 
-        $query = OPTv2Logs::query()->whereIn('LOGTYPE', array_keys(self::EVENTS));
+        $types = self::GROUPS[(string) $request->input('group', 'all')] ?? array_keys(self::EVENTS);
+
+        $query = OPTv2Logs::query()->whereIn('LOGTYPE', $types);
         $this->applyWindow($query, $request);
 
         $total = (clone $query)->count();
@@ -77,7 +89,7 @@ class AuditLogController extends Controller
         $column = self::ORDER_COLUMNS[(int) $request->input('order.0.column', 4)] ?? 'DOCDATE';
         $direction = strtolower((string) $request->input('order.0.dir', 'desc')) === 'asc' ? 'asc' : 'desc';
 
-        $entries = $this->pageEntries($request, $search, $column, $direction, $start, $length);
+        $entries = $this->pageEntries($request, $types, $search, $column, $direction, $start, $length);
 
         $unlocked = $signIns->unlockIndex();
 
@@ -195,11 +207,10 @@ class AuditLogController extends Controller
      *
      * @return array<int, object>
      */
-    private function pageEntries(Request $request, string $search, string $column, string $direction, int $start, int $length): array
+    private function pageEntries(Request $request, array $types, string $search, string $column, string $direction, int $start, int $length): array
     {
         [$from, $to] = $this->bounds($request);
 
-        $types = array_keys(self::EVENTS);
         $sql = 'select * from (select *, row_number() over (order by ['
             . $column . '] ' . $direction . ', [id] ' . $direction . ') as row_num'
             . ' from [OPTV2LOGS] where [LOGTYPE] in (' . implode(',', array_fill(0, count($types), '?')) . ')'
