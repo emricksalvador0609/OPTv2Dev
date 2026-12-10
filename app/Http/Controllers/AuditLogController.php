@@ -99,7 +99,8 @@ class AuditLogController extends Controller
             $type = (string) $entry->LOGTYPE;
             $username = trim((string) $entry->REFERENCE);
             $ip = $signIns->ipFromRemarks($entry->REMARKS);
-            $isLockEvent = in_array($type, [SignInAudit::FAILED, SignInAudit::LOCKED], true);
+            // Only the lock row can be cleared; a single failure is not a lock.
+            $isLockEvent = $type === SignInAudit::LOCKED;
             // A lock ends on its own after LOCK_MINUTES; after that there is
             // nothing to clear, so the row must stop offering the action.
             $withinWindow = $entry->DOCDATE
@@ -189,14 +190,25 @@ class AuditLogController extends Controller
         $ip = $ip === '' ? null : $ip;
 
         // Nothing is locked any more: do not add a marker for a lock that
-        // already expired while the page was open.
+        // already expired, and say so in a way the screen can show.
         if ($ip !== null && !app(LoginGuard::class)->isLocked($username, $ip)) {
-            return back()->with('successmessage', 'No active lock for ' . $username . ' at ' . $ip . '.');
+            $message = 'No active lock for ' . $username . ' at ' . $ip . '.';
+
+            if ($request->expectsJson()) {
+                return response()->json(['cleared' => false, 'message' => $message]);
+            }
+
+            return back()->with('successmessage', $message);
         }
 
         $audit->unlocked($username, $ip, 'audit screen');
+        $message = 'Lockout cleared for ' . $username . '.';
 
-        return back()->with('successmessage', 'Lockout cleared for ' . $username . '.');
+        if ($request->expectsJson()) {
+            return response()->json(['cleared' => true, 'message' => $message]);
+        }
+
+        return back()->with('successmessage', $message);
     }
 
     /**

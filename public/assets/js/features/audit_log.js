@@ -67,7 +67,13 @@
             method: 'POST',
             data: { username: username, ip: button.data('ip') || '' },
             headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
-        }).done(() => {
+        }).done((result) => {
+            if (result && result.cleared === false) {
+                window.alert(result.message || 'No active lock for that account.');
+                button.prop('disabled', false).text('Unlock');
+                dataTable.ajax.reload(null, false);
+                return;
+            }
             dataTable.ajax.reload(null, false);
         }).fail(() => {
             button.prop('disabled', false).text('Unlock');
