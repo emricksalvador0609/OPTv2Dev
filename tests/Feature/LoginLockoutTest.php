@@ -390,6 +390,27 @@ class LoginLockoutTest extends TestCase
         $this->assertSame('Locked for 15 minutes; IP = 10.0.0.5', $locked['remarks']);
     }
 
+    public function test_a_single_failure_row_offers_no_unlock()
+    {
+        $this->signIn('10.0.0.5', 'wrong-password');
+
+        $rows = collect($this->admin()->getJson('/datatable_audit_log')->json()['data']);
+        $failed = $rows->firstWhere('event', 'Sign-in Failed');
+
+        $this->assertNotNull($failed);
+        $this->assertFalse($failed['unlock']);
+    }
+
+    public function test_unlock_via_ajax_says_when_nothing_is_locked()
+    {
+        $response = $this->admin()->postJson('/audit-log/unlock', [
+            'username' => self::USERNAME, 'ip' => '10.0.0.5',
+        ]);
+
+        $response->assertOk()->assertJson(['cleared' => false]);
+        $this->assertDatabaseMissing('OPTV2LOGS', ['LOGTYPE' => 'loginunlock']);
+    }
+
     public function test_a_repeated_sign_in_within_five_minutes_is_not_logged_twice()
     {
         $this->signIn('10.0.0.5', self::PASSWORD)->assertSessionHas('staff', 2);
